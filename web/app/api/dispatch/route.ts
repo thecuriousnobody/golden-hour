@@ -3,12 +3,9 @@ import { convertToModelMessages } from "ai";
 import type { UIMessage, ModelMessage } from "ai";
 import type { CallerContext } from "@/lib/types";
 import { corsHeaders, preflightResponse } from "@/lib/cors";
-import {
-  rateLimit,
-  tooManyRequestsResponse,
-  checkBodySize,
-  payloadTooLargeResponse,
-} from "@/lib/rate-limit";
+import { REGION } from "@/lib/region";
+import { guard } from "@/lib/server/guard";
+import { reportError } from "@/lib/server/monitor";
 
 export const maxDuration = 120;
 
@@ -81,13 +78,8 @@ function stripRenderingData(messages: ModelMessage[]): ModelMessage[] {
 }
 
 export async function POST(req: Request) {
-  // Cheapest checks first — body size before parsing JSON, rate limit
-  // before invoking Claude.
-  const size = checkBodySize(req, MAX_BODY_BYTES);
-  if (!size.ok) return payloadTooLargeResponse(req, size.size, MAX_BODY_BYTES);
-
-  const rl = rateLimit(req, { key: "dispatch", max: RATE_MAX_PER_MIN });
-  if (!rl.ok) return tooManyRequestsResponse(req, rl);
+  const g = await guard(req, { key: "dispatch", maxPerMin: RATE_MAX_PER_MIN, maxBodyBytes: MAX_BODY_BYTES, units: 10 });
+  if (!g.ok) return g.response;
 
   try {
     const { messages, caller } = (await req.json()) as {
@@ -96,8 +88,8 @@ export async function POST(req: Request) {
     };
 
     const fullCaller: CallerContext = {
-      lat: caller?.lat ?? Number(process.env.DEFAULT_CALLER_LAT ?? 12.9716),
-      lng: caller?.lng ?? Number(process.env.DEFAULT_CALLER_LNG ?? 77.5946),
+      lat: caller?.lat ?? Number(process.env.DEFAULT_CALLER_LAT ?? REGION.lat),
+      lng: caller?.lng ?? Number(process.env.DEFAULT_CALLER_LNG ?? REGION.lng),
       language: caller?.language ?? "en",
       name: caller?.name,
       phone: caller?.phone,
@@ -108,10 +100,10 @@ export async function POST(req: Request) {
     const recent = messages.slice(-10);
     const modelMessages = stripRenderingData(await convertToModelMessages(recent));
 
-    const result = await createDispatcherStream(modelMessages, fullCaller);
+    const result = await createDispatcherStream(modelMessages, fullCaller, g.tester);
     return result.toUIMessageStreamResponse({ headers: corsHeaders(req) });
   } catch (err) {
-    console.error("[/api/dispatch] error:", err);
+    await reportError("/api/dispatch", err, { tester: g.tester });
     return new Response(
       JSON.stringify({ error: "Dispatcher unavailable. Try again." }),
       {

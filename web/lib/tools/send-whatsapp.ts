@@ -1,5 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { REGION } from "@/lib/region";
+import { buildTwilioRequest, type PayloadInput } from "@/lib/tools/whatsapp-payload";
 
 type Recipient = "hospital" | "ambulance" | "nurse" | "family" | "other";
 
@@ -16,15 +18,14 @@ function normalizePhone(raw: string): string {
   const digits = raw.replace(/[^\d+]/g, "");
   if (digits.startsWith("+")) return digits;
   // Default country code from env (1 = US, 91 = India). Default US.
-  const cc = process.env.DEFAULT_COUNTRY_CODE ?? "1";
+  const cc = process.env.DEFAULT_COUNTRY_CODE ?? REGION.countryCode;
   if (digits.length === 10) return `+${cc}${digits}`;
   return `+${digits}`;
 }
 
-async function twilioSend(toPhone: string, body: string): Promise<{ sid?: string; error?: string }> {
+async function twilioSend(input: PayloadInput): Promise<{ sid?: string; error?: string; templateMissing?: boolean }> {
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
-  const from = process.env.TWILIO_WHATSAPP_FROM ?? "whatsapp:+14155238886";
 
   if (!sid || !token) {
     return { error: "TWILIO not configured" };
@@ -33,11 +34,8 @@ async function twilioSend(toPhone: string, body: string): Promise<{ sid?: string
   try {
     const url = `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`;
     const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const params = new URLSearchParams({
-      From: from,
-      To: `whatsapp:${toPhone}`,
-      Body: body,
-    });
+    const req = buildTwilioRequest(input);
+    const params = new URLSearchParams(req.params);
 
     const res = await fetch(url, {
       method: "POST",
@@ -54,7 +52,7 @@ async function twilioSend(toPhone: string, body: string): Promise<{ sid?: string
     }
 
     const data = (await res.json()) as { sid: string };
-    return { sid: data.sid };
+    return { sid: data.sid, templateMissing: req.templateMissing };
   } catch (err) {
     return { error: (err as Error).message };
   }
@@ -70,8 +68,13 @@ export const sendWhatsApp = tool({
     recipientName: z.string().describe("Display name of the recipient"),
     recipientPhone: z.string().describe("Phone in any format — will be normalized to E.164"),
     body: z.string().describe("WhatsApp message body. Be concise and structured."),
+    summary: z.string().optional().describe("One-line situation summary for the recipient (no line breaks). Used by approved production templates."),
+    severity: z.string().optional().describe("CRITICAL, HIGH, MODERATE or LOW, from triage."),
+    location: z.string().optional().describe("Human-readable location plus a maps link if available."),
+    callerName: z.string().optional().describe("Caller's name."),
+    callerPhone: z.string().optional().describe("Caller's callback phone number."),
   }),
-  execute: async ({ recipientType, recipientName, recipientPhone, body }): Promise<SendResult & { _card: unknown }> => {
+  execute: async ({ recipientType, recipientName, recipientPhone, body, summary, severity, location, callerName, callerPhone }): Promise<SendResult & { _card: unknown }> => {
     const intendedTo = normalizePhone(recipientPhone);
 
     // Demo overrides — two layers, most specific first:
@@ -97,7 +100,20 @@ export const sendWhatsApp = tool({
       ? `[Demo: → ${recipientType.toUpperCase()} ${recipientName} (${intendedTo})]\n\n${body}`
       : body;
 
-    const { sid, error } = await twilioSend(to, finalBody);
+    const { sid, error, templateMissing } = await twilioSend({
+      role: recipientType,
+      to,
+      recipientName,
+      body: finalBody,
+      summary,
+      severity,
+      location,
+      callerName,
+      callerPhone,
+    });
+    if (templateMissing) {
+      console.warn(`[sendWhatsApp] production mode but no approved template SID for ${recipientType}; sent free-form (only delivers inside the 24h window)`);
+    }
 
     const result: SendResult =
       sid !== undefined

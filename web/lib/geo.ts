@@ -7,11 +7,13 @@
  *   - In a regular browser: delegates to navigator.geolocation via Capacitor's
  *     web shim, so localhost / Vercel keep working unchanged.
  *
- * Falls back to Peoria, IL (~40.6936, -89.5890) if permission is denied,
+ * Falls back to the configured region centre (Bengaluru by default, see
+ * lib/region.ts) if permission is denied,
  * the device is unsupported, or the request times out.
  */
 
 import { Geolocation } from "@capacitor/geolocation";
+import { REGION } from "@/lib/region";
 
 export interface GeoFix {
   lat: number;
@@ -21,11 +23,11 @@ export interface GeoFix {
   label: string;
 }
 
-export const PEORIA_FALLBACK: GeoFix = {
-  lat: 40.6936,
-  lng: -89.589,
+export const REGION_FALLBACK: GeoFix = {
+  lat: REGION.lat,
+  lng: REGION.lng,
   source: "fallback",
-  label: "Peoria, IL (fallback)",
+  label: REGION.fallbackLabel,
 };
 
 export async function requestGeolocation(timeoutMs = 8000): Promise<GeoFix> {
@@ -33,7 +35,7 @@ export async function requestGeolocation(timeoutMs = 8000): Promise<GeoFix> {
   // is available, so race the call against our own timer to guarantee we
   // always resolve (never hang the UI).
   const timer = new Promise<GeoFix>((resolve) => {
-    setTimeout(() => resolve(PEORIA_FALLBACK), timeoutMs);
+    setTimeout(() => resolve(REGION_FALLBACK), timeoutMs);
   });
 
   const locate = (async (): Promise<GeoFix> => {
@@ -51,7 +53,7 @@ export async function requestGeolocation(timeoutMs = 8000): Promise<GeoFix> {
         label: "Your current location",
       };
     } catch {
-      return PEORIA_FALLBACK;
+      return REGION_FALLBACK;
     }
   })();
 
