@@ -30,7 +30,9 @@ interface VoiceMeta {
 import { REGION } from "@/lib/region";
 import { requestGeolocation, REGION_FALLBACK, type GeoFix } from "@/lib/geo";
 import { renderMarkdown } from "@/lib/markdown";
-import { authHeaders } from "@/lib/auth-client";
+import { authHeaders, clearToken, getToken } from "@/lib/auth-client";
+import { Onboarding } from "@/components/Onboarding";
+import { clearProfile, loadProfile, type Profile } from "@/lib/profile";
 import { apiUrl } from "@/lib/api-base";
 import { isNative } from "@/lib/platform";
 import { speak, stopSpeaking } from "@/lib/tts";
@@ -63,7 +65,51 @@ const VOICE_MODES: { code: string; label: string; engine: "web" | "sarvam" }[] =
   { code: "te-IN", label: "Telugu (browser)", engine: "web" },
 ];
 
+/** Gate: invite code + profile + consent before the dispatcher is reachable. */
 export default function Home() {
+  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    // Valid only if we hold BOTH a token and a consented profile.
+    setProfile(getToken() ? loadProfile() : null);
+  }, []);
+
+  if (profile === undefined) return null; // first client paint
+  if (!profile || editing) {
+    return (
+      <Onboarding
+        initial={profile}
+        onDone={(p) => {
+          setProfile(p);
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <Chat
+      key={profile.consentAt}
+      profile={profile}
+      onEditProfile={() => setEditing(true)}
+      onSignOut={() => {
+        clearToken();
+        clearProfile();
+        setProfile(null);
+      }}
+    />
+  );
+}
+
+function Chat({
+  profile,
+  onEditProfile,
+  onSignOut,
+}: {
+  profile: Profile;
+  onEditProfile: () => void;
+  onSignOut: () => void;
+}) {
   const [geo, setGeo] = useState<GeoFix>(REGION_FALLBACK);
   const [geoStatus, setGeoStatus] = useState<"requesting" | "ready">("requesting");
   // On the Android shell, Web Speech API doesn't exist — default to the
@@ -73,20 +119,13 @@ export default function Home() {
     isNative() ? "auto-in" : "en-US"
   );
 
-  // Caller defaults pull from NEXT_PUBLIC_* env so personal phone numbers
-  // stay out of the public repo. Fall back to a clearly-fake demo number.
-  const demoName = process.env.NEXT_PUBLIC_DEMO_CALLER_NAME ?? "Demo Caller";
-  const demoPhone = process.env.NEXT_PUBLIC_DEMO_CALLER_PHONE ?? "+13095550100";
-  const demoFamilyName = process.env.NEXT_PUBLIC_DEMO_FAMILY_NAME ?? "Spouse";
-  const demoFamilyPhone = process.env.NEXT_PUBLIC_DEMO_FAMILY_PHONE ?? "+13095550199";
-
   const callerRef = useRef<CallerContext>({
     lat: REGION_FALLBACK.lat,
     lng: REGION_FALLBACK.lng,
     language: "en",
-    name: demoName,
-    phone: demoPhone,
-    familyContacts: [{ name: demoFamilyName, phone: demoFamilyPhone }],
+    name: profile.name,
+    phone: profile.phone,
+    familyContacts: profile.contacts,
   });
 
   // Request real GPS on mount
@@ -157,6 +196,10 @@ export default function Home() {
       body: () => ({ caller: callerRef.current }),
     }),
   });
+
+  useEffect(() => {
+    if (error && /unauthorized/i.test(error.message)) onSignOut();
+  }, [error, onSignOut]);
 
   // Speak each assistant message once, when it finishes streaming.
   // Lang picked from the most recent user voice message; falls back to
@@ -346,6 +389,20 @@ export default function Home() {
           <GpsBadge geo={geo} status={geoStatus} />
         </div>
       </header>
+      {/* Pinned on every screen state — CDSCO CDS-not-SaMD requirement. */}
+      <div
+        role="note"
+        className="sticky top-0 z-30 mt-2 rounded-md bg-amber-950/90 border border-amber-500/40 px-3 py-1.5 text-[11px] text-amber-100 backdrop-blur"
+      >
+        <b>AI-assisted triage — not a medical diagnosis.</b> Final decisions are made by medical
+        professionals. Supervised beta: in a real emergency call {REGION.emergency.primary}
+        {REGION.emergency.secondary ? ` / ${REGION.emergency.secondary}` : ""}.
+        <span className="ml-2 whitespace-nowrap">
+          <button onClick={onEditProfile} className="underline text-amber-200/90">Profile</button>
+          <span className="mx-1 text-amber-200/40">·</span>
+          <button onClick={onSignOut} className="underline text-amber-200/90">Sign out</button>
+        </span>
+      </div>
 
       {/* Offline banner — sits above pipeline so a literate bystander
           knows why the agent went quiet. */}
