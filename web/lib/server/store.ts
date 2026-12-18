@@ -60,3 +60,48 @@ export async function incrBy(key: string, by: number, ttlSec: number): Promise<n
     return memIncrBy(key, by, ttlSec);
   }
 }
+
+/**
+ * Append a JSON line to a capped list (used for tester session logs).
+ * Durable when Upstash is configured; otherwise logged to stdout only (the
+ * function logs remain the record) with a small in-memory tail for dev.
+ */
+const memLists = new Map<string, string[]>();
+
+export async function pushLog(key: string, value: string, ttlSec: number, cap = 2000): Promise<void> {
+  if (!isDurable()) {
+    const l = memLists.get(key) ?? [];
+    l.push(value);
+    if (l.length > cap) l.shift();
+    memLists.set(key, l);
+    return;
+  }
+  try {
+    await fetch(`${REST_URL}/pipeline`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${REST_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify([
+        ["RPUSH", key, value],
+        ["LTRIM", key, String(-cap), "-1"],
+        ["EXPIRE", key, String(ttlSec)],
+      ]),
+      signal: AbortSignal.timeout(1500),
+    });
+  } catch (err) {
+    console.error("[store] pushLog failed:", (err as Error).message);
+  }
+}
+
+export async function readLog(key: string, max = 500): Promise<string[]> {
+  if (!isDurable()) return (memLists.get(key) ?? []).slice(-max);
+  try {
+    const res = await fetch(`${REST_URL}/lrange/${encodeURIComponent(key)}/${-max}/-1`, {
+      headers: { Authorization: `Bearer ${REST_TOKEN}` },
+      signal: AbortSignal.timeout(3000),
+    });
+    const data = (await res.json()) as { result?: string[] };
+    return data.result ?? [];
+  } catch {
+    return [];
+  }
+}

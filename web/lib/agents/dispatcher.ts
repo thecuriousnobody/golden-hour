@@ -4,6 +4,17 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { createTools } from "@/lib/tools";
 import type { CallerContext } from "@/lib/types";
 import { reportError } from "@/lib/server/monitor";
+import { logEvent, maskPhone } from "@/lib/server/session-log";
+
+function lastUserText(messages: ModelMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== "user") continue;
+    if (typeof m.content === "string") return m.content;
+    return m.content.map((p) => (p.type === "text" ? p.text : "")).join(" ");
+  }
+  return "";
+}
 
 // =============================================================================
 // System prompt — Golden Hour emergency dispatcher
@@ -85,6 +96,22 @@ export async function createDispatcherStream(
     maxRetries: 1,
     maxOutputTokens: 1024,
     timeout: { totalMs: 60000, stepMs: 20000 },
+    onFinish({ text, finishReason, totalUsage, steps }) {
+      const tools = steps.flatMap((s) => s.toolCalls?.map((t) => t.toolName) ?? []);
+      void logEvent({
+        type: "dispatch",
+        tester: tester ?? "unknown",
+        userLast: maskPhone(lastUserText(messages)).slice(0, 600),
+        agentReply: maskPhone(text).slice(0, 800),
+        tools,
+        finishReason,
+        tokensIn: totalUsage?.inputTokens,
+        tokensOut: totalUsage?.outputTokens,
+        lat: Math.round(caller.lat * 100) / 100,
+        lng: Math.round(caller.lng * 100) / 100,
+        language: caller.language,
+      });
+    },
     onError({ error }) {
       void reportError("dispatcher.stream", error, { tester });
     },

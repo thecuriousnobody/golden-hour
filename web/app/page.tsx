@@ -31,6 +31,7 @@ import { REGION } from "@/lib/region";
 import { requestGeolocation, REGION_FALLBACK, type GeoFix } from "@/lib/geo";
 import { renderMarkdown } from "@/lib/markdown";
 import { authHeaders, clearToken, getToken } from "@/lib/auth-client";
+import { logClient } from "@/lib/telemetry";
 import { Onboarding } from "@/components/Onboarding";
 import { clearProfile, loadProfile, type Profile } from "@/lib/profile";
 import { apiUrl } from "@/lib/api-base";
@@ -198,8 +199,22 @@ function Chat({
   });
 
   useEffect(() => {
-    if (error && /unauthorized/i.test(error.message)) onSignOut();
+    if (!error) return;
+    if (/unauthorized/i.test(error.message)) onSignOut();
+    else logClient("client_error", `chat: ${error.message}`.slice(0, 400));
   }, [error, onSignOut]);
+
+  useEffect(() => {
+    logClient("client_event", "session_start", { native: isNative(), region: REGION.id });
+    const onErr = (e: ErrorEvent) => logClient("client_error", `window: ${e.message}`);
+    const onRej = (e: PromiseRejectionEvent) => logClient("client_error", `promise: ${String(e.reason)}`.slice(0, 400));
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    return () => {
+      window.removeEventListener("error", onErr);
+      window.removeEventListener("unhandledrejection", onRej);
+    };
+  }, []);
 
   // Speak each assistant message once, when it finishes streaming.
   // Lang picked from the most recent user voice message; falls back to
