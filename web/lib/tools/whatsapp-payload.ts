@@ -33,9 +33,9 @@ export function whatsappMode(env: NodeJS.ProcessEnv = process.env): WhatsAppMode
   return env.TWILIO_WHATSAPP_MODE?.toLowerCase() === "production" ? "production" : "sandbox";
 }
 
-/** Template variables may not contain newlines/tabs or runs of 4+ spaces. */
+/** Template variables may not contain newlines/tabs or runs of 4+ spaces: collapse all whitespace. */
 export function cleanVar(s: string | undefined, max = 280): string {
-  const t = (s ?? "").replace(/[\r\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim();
+  const t = (s ?? "").replace(/\s+/g, " ").trim();
   return (t || "Not provided").slice(0, max);
 }
 
