@@ -1,4 +1,7 @@
-# Bangalore supervised beta — engineering runbook (target Jan 15 2027; go/no-go Dec 28)
+# Bangalore supervised beta — engineering runbook
+
+See `/CHARTER.md` (draft) for mission, scope and safety rules.
+ (target Jan 15 2027; go/no-go Dec 28)
 
 ## What the code now does
 | Area | Behaviour |
