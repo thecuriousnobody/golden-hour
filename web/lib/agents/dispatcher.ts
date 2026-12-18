@@ -3,6 +3,7 @@ import type { ModelMessage } from "ai";
 import { anthropic } from "@ai-sdk/anthropic";
 import { createTools } from "@/lib/tools";
 import type { CallerContext } from "@/lib/types";
+import { reportError } from "@/lib/server/monitor";
 
 // =============================================================================
 // System prompt — Golden Hour emergency dispatcher
@@ -69,7 +70,8 @@ Remember: the goal is the **golden hour** — the first 60 minutes after a criti
 
 export async function createDispatcherStream(
   messages: ModelMessage[],
-  caller: CallerContext
+  caller: CallerContext,
+  tester?: string
 ) {
   return streamText({
     model: anthropic("claude-haiku-4-5-20251001"),
@@ -78,8 +80,14 @@ export async function createDispatcherStream(
     tools: createTools(caller),
 
     stopWhen: stepCountIs(10),
-    maxRetries: 3,
-    timeout: { totalMs: 90000, stepMs: 25000 },
+    // One retry only: 3 retries x 25s steps could hold a caller in silence for
+    // minutes. Fail fast so the UI can show the offline failsafe card.
+    maxRetries: 1,
+    maxOutputTokens: 1024,
+    timeout: { totalMs: 60000, stepMs: 20000 },
+    onError({ error }) {
+      void reportError("dispatcher.stream", error, { tester });
+    },
 
     onStepFinish({ stepNumber, finishReason, usage, toolCalls }) {
       const toolNames = toolCalls?.map((tc) => tc.toolName).join(", ") || "none";

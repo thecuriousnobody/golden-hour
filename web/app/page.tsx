@@ -29,6 +29,7 @@ interface VoiceMeta {
 }
 import { requestGeolocation, PEORIA_FALLBACK, type GeoFix } from "@/lib/geo";
 import { renderMarkdown } from "@/lib/markdown";
+import { authHeaders } from "@/lib/auth-client";
 import { apiUrl } from "@/lib/api-base";
 import { isNative } from "@/lib/platform";
 import { speak, stopSpeaking } from "@/lib/tts";
@@ -151,6 +152,7 @@ export default function Home() {
   const { messages, sendMessage, status, error, setMessages } = useChat({
     transport: new DefaultChatTransport({
       api: apiUrl("/api/dispatch"),
+      headers: () => authHeaders(),
       body: () => ({ caller: callerRef.current }),
     }),
   });

@@ -7,6 +7,7 @@
  * instead of having to catch every word of TTS audio.
  */
 
+import { authHeaders } from "@/lib/auth-client";
 import { apiUrl } from "@/lib/api-base";
 
 export interface TranslateResult {
@@ -38,7 +39,7 @@ export async function translateForDisplay(
   try {
     const res = await fetch(apiUrl("/api/translate"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       // preserveMarkdown:true tells the server to translate line-by-line
       // so headings + list bullets survive — Sarvam's translate otherwise
       // flattens **bold** / ### headings / 1. lists into a single paragraph.

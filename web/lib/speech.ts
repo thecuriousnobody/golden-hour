@@ -10,6 +10,7 @@
  * The page picks mode 1 by default for the Peoria demo (en-US).
  */
 
+import { authHeaders } from "@/lib/auth-client";
 import { apiUrl } from "@/lib/api-base";
 
 export const LANGUAGE_NAMES: Record<string, string> = {
@@ -203,7 +204,7 @@ export async function transcribeAndTranslate(audio: Blob): Promise<TranscribeRes
   const form = new FormData();
   form.append("file", audio, "audio.webm");
   try {
-    const res = await fetch(apiUrl("/api/speech"), { method: "POST", body: form });
+    const res = await fetch(apiUrl("/api/speech"), { method: "POST", body: form, headers: authHeaders() });
     const data = await res.json();
     if (!res.ok) {
       return {
