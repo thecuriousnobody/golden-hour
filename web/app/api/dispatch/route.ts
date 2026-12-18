@@ -3,6 +3,7 @@ import { convertToModelMessages } from "ai";
 import type { UIMessage, ModelMessage } from "ai";
 import type { CallerContext } from "@/lib/types";
 import { corsHeaders, preflightResponse } from "@/lib/cors";
+import { REGION } from "@/lib/region";
 import { guard } from "@/lib/server/guard";
 import { reportError } from "@/lib/server/monitor";
 
@@ -87,8 +88,8 @@ export async function POST(req: Request) {
     };
 
     const fullCaller: CallerContext = {
-      lat: caller?.lat ?? Number(process.env.DEFAULT_CALLER_LAT ?? 12.9716),
-      lng: caller?.lng ?? Number(process.env.DEFAULT_CALLER_LNG ?? 77.5946),
+      lat: caller?.lat ?? Number(process.env.DEFAULT_CALLER_LAT ?? REGION.lat),
+      lng: caller?.lng ?? Number(process.env.DEFAULT_CALLER_LNG ?? REGION.lng),
       language: caller?.language ?? "en",
       name: caller?.name,
       phone: caller?.phone,

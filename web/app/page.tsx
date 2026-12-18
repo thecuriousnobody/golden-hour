@@ -27,7 +27,8 @@ interface VoiceMeta {
   lang: string;
   original: string;
 }
-import { requestGeolocation, PEORIA_FALLBACK, type GeoFix } from "@/lib/geo";
+import { REGION } from "@/lib/region";
+import { requestGeolocation, REGION_FALLBACK, type GeoFix } from "@/lib/geo";
 import { renderMarkdown } from "@/lib/markdown";
 import { authHeaders } from "@/lib/auth-client";
 import { apiUrl } from "@/lib/api-base";
@@ -63,7 +64,7 @@ const VOICE_MODES: { code: string; label: string; engine: "web" | "sarvam" }[] =
 ];
 
 export default function Home() {
-  const [geo, setGeo] = useState<GeoFix>(PEORIA_FALLBACK);
+  const [geo, setGeo] = useState<GeoFix>(REGION_FALLBACK);
   const [geoStatus, setGeoStatus] = useState<"requesting" | "ready">("requesting");
   // On the Android shell, Web Speech API doesn't exist — default to the
   // Sarvam auto-detect mode so the very first mic tap works without the
@@ -80,8 +81,8 @@ export default function Home() {
   const demoFamilyPhone = process.env.NEXT_PUBLIC_DEMO_FAMILY_PHONE ?? "+13095550199";
 
   const callerRef = useRef<CallerContext>({
-    lat: PEORIA_FALLBACK.lat,
-    lng: PEORIA_FALLBACK.lng,
+    lat: REGION_FALLBACK.lat,
+    lng: REGION_FALLBACK.lng,
     language: "en",
     name: demoName,
     phone: demoPhone,
@@ -131,8 +132,8 @@ export default function Home() {
   const translatedIds = useRef<Set<string>>(new Set());
   // navigator.onLine — drives the failsafe "Offline" banner + card.
   const [online, setOnline] = useState(true);
-  // Country code from build env; used to pick 911 vs 108 in the failsafe.
-  const countryCode = process.env.NEXT_PUBLIC_EMERGENCY_COUNTRY_CODE ?? "1";
+  // Region country code (lib/region.ts); picks 108/112 vs 911 in the failsafe.
+  const countryCode = REGION.countryCode;
 
   // Watch network status. The OS's offline event is more reliable than any
   // fetch-based health check (and works even when our API is up but Wi-Fi

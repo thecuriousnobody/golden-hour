@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { REGION } from "@/lib/region";
 
 type Recipient = "hospital" | "ambulance" | "nurse" | "family" | "other";
 
@@ -16,7 +17,7 @@ function normalizePhone(raw: string): string {
   const digits = raw.replace(/[^\d+]/g, "");
   if (digits.startsWith("+")) return digits;
   // Default country code from env (1 = US, 91 = India). Default US.
-  const cc = process.env.DEFAULT_COUNTRY_CODE ?? "1";
+  const cc = process.env.DEFAULT_COUNTRY_CODE ?? REGION.countryCode;
   if (digits.length === 10) return `+${cc}${digits}`;
   return `+${digits}`;
 }
