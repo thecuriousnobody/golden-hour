@@ -11,6 +11,7 @@
 | Onboarding | Invite code → own name/phone/emergency contact → consent (versioned, re-asked when wording changes). No hard-coded demo numbers. Pinned "AI-assisted triage — not a medical diagnosis" banner. |
 | Logging | Each dispatch turn + client errors → function logs and (with Upstash) `log:<tester>:<day>`, 60-day TTL, phone numbers masked. Read with `POST /api/admin/logs` + `ADMIN_TOKEN`. |
 | Tests | `npm test` (vitest: auth, guard, region, phone), `npm run typecheck`, `BASE=… CODE=… npm run eval:smoke` for a live check. |
+| WhatsApp | Dual mode via `TWILIO_WHATSAPP_MODE` (`sandbox` default / `production`). Production sends Meta-approved templates (Content API) built from structured fields; drafts in `whatsapp-templates.md`. |
 | Capacitor | `web/` pinned to v7 to match the root wrapper (was ^8 in `web/`). |
 
 ## Environment variables to set on Vercel (Production + Preview)
@@ -20,7 +21,7 @@
 `DEFAULT_COUNTRY_CODE=91`. Remove any `DEMO_WHATSAPP_*` that points at personal numbers unless intended.
 
 ## Needs a human decision / action (not code)
-1. **WhatsApp**: Twilio sandbox only reaches numbers that joined it. A production sender needs Meta Business verification + approved templates (weeks). Decide: sandbox with pre-joined testers + `DEMO_WHATSAPP_*` routing for the beta, or start Meta verification now.
+1. **WhatsApp** (Meta verification reportedly started; sandbox is the Jan 15 fallback; template drafts ready, submission needs Rajeev): Twilio sandbox only reaches numbers that joined it. A production sender needs Meta Business verification + approved templates (weeks). Decide: sandbox with pre-joined testers + `DEMO_WHATSAPP_*` routing for the beta, or start Meta verification now.
 2. **Provider hard budgets**: set spend limits in the Anthropic, Sarvam and Twilio consoles. The in-app caps are only a software backstop.
 3. **Upstash Redis** (free tier is enough) via Vercel Marketplace — makes limits/logs durable.
 4. **Hospital data**: someone must phone-verify `data/hospitals/bangalore.json` and the failsafe list (see `hospital-verification.md`). Hospitals/ambulance numbers must not receive test alerts without consent.
