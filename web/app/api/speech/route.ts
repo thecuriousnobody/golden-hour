@@ -8,12 +8,7 @@
  */
 
 import { corsHeaders, preflightResponse } from "@/lib/cors";
-import {
-  rateLimit,
-  tooManyRequestsResponse,
-  checkBodySize,
-  payloadTooLargeResponse,
-} from "@/lib/rate-limit";
+import { guard } from "@/lib/server/guard";
 
 export const maxDuration = 60;
 
@@ -37,11 +32,8 @@ function mimeToExt(mime: string): string {
 }
 
 export async function POST(req: Request) {
-  const size = checkBodySize(req, MAX_BODY_BYTES);
-  if (!size.ok) return payloadTooLargeResponse(req, size.size, MAX_BODY_BYTES);
-
-  const rl = rateLimit(req, { key: "speech", max: RATE_MAX_PER_MIN });
-  if (!rl.ok) return tooManyRequestsResponse(req, rl);
+  const g = await guard(req, { key: "speech", maxPerMin: RATE_MAX_PER_MIN, maxBodyBytes: MAX_BODY_BYTES, units: 3 });
+  if (!g.ok) return g.response;
 
   const cors = corsHeaders(req);
   const apiKey = process.env.SARVAM_API_KEY;

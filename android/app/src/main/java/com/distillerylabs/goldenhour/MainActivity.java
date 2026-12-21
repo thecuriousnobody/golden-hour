@@ -16,9 +16,24 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(CallKeeperPlugin.class);
         super.onCreate(savedInstanceState);
         ensureRuntimePermissions();
         installPermissiveWebChromeClient();
+    }
+
+    /**
+     * While a call is active (CallKeepService running) keep the WebView alive
+     * through screen-lock/background so the agent stream, TTS and timers keep
+     * going. Best effort — verify on a real device (docs/beta/android-install.md).
+     */
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (CallKeepService.active && bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().onResume();
+            bridge.getWebView().resumeTimers();
+        }
     }
 
     /**
@@ -29,10 +44,18 @@ public class MainActivity extends BridgeActivity {
     private void ensureRuntimePermissions() {
         if (Build.VERSION.SDK_INT < 23) return;
 
-        String[] needed = new String[] {
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        };
+        // Android 13+ also needs the notification permission so the
+        // "call in progress" notification is visible (denial only hides it).
+        String[] needed = Build.VERSION.SDK_INT >= 33
+            ? new String[] {
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.POST_NOTIFICATIONS
+            }
+            : new String[] {
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            };
 
         boolean missing = false;
         for (String p : needed) {

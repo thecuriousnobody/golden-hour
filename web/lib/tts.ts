@@ -9,6 +9,7 @@
  * *hear* the agent's first-aid steps, not parse a wall of text.
  */
 
+import { authHeaders } from "@/lib/auth-client";
 import { apiUrl } from "@/lib/api-base";
 
 let currentAudio: HTMLAudioElement | null = null;
@@ -101,7 +102,7 @@ async function sarvamSpeak(text: string, lang: string): Promise<void> {
   try {
     const res = await fetch(apiUrl("/api/tts"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ text, lang }),
     });
     if (!res.ok) return;

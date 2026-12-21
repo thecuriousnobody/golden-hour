@@ -42,7 +42,9 @@ export const FAILSAFE_HOSPITALS: FailsafeHospital[] = [
     note: "Pediatric trauma · NICU",
     region: "peoria",
   },
-  // Bangalore region — placeholders for the next demo.
+  // Bangalore region. Phone numbers come from data/hospitals/bangalore.json and
+  // MUST be verified by a human (call each) before the beta — see
+  // docs/beta/hospital-verification.md.
   {
     name: "Apollo Hospital (Bannerghatta)",
     phone: "+91-80-2630-4050",
@@ -53,6 +55,24 @@ export const FAILSAFE_HOSPITALS: FailsafeHospital[] = [
     name: "Manipal Hospital (Old Airport Rd)",
     phone: "+91-80-2502-4444",
     note: "Multi-specialty · trauma",
+    region: "bangalore",
+  },
+  {
+    name: "Victoria Hospital (Govt)",
+    phone: "+91-80-2670-1150",
+    note: "Government trauma · burns · antivenom",
+    region: "bangalore",
+  },
+  {
+    name: "St. John's Medical College Hospital",
+    phone: "+91-80-2206-5000",
+    note: "Trauma · burns · blood bank",
+    region: "bangalore",
+  },
+  {
+    name: "NIMHANS",
+    phone: "+91-80-2699-5000",
+    note: "Neurosurgery · stroke",
     region: "bangalore",
   },
 ];
@@ -133,13 +153,20 @@ export const UNIVERSAL_FIRST_AID: FirstAidStep[] = [
 export interface EmergencyNumber {
   display: string;
   tel: string;
+  /** secondary unified number (India: 112) */
+  secondary?: { display: string; tel: string };
   region: "peoria" | "bangalore";
 }
 
 export function emergencyNumberFor(countryCode: string): EmergencyNumber {
   if (countryCode === "91" || countryCode === "+91") {
-    return { display: "108", tel: "tel:108", region: "bangalore" };
+    return {
+      display: "108",
+      tel: "tel:108",
+      secondary: { display: "112", tel: "tel:112" },
+      region: "bangalore",
+    };
   }
-  // Default US — Peoria demo.
+  // Non-India: US (Peoria dev demos only).
   return { display: "911", tel: "tel:911", region: "peoria" };
 }

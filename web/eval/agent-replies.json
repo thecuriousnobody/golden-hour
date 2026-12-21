@@ -1,0 +1,12 @@
+[
+  "Is he breathing normally?\nOPTIONS: Yes | No | Not sure",
+  "I understand: your father is unresponsive and not breathing. Start chest compressions now: push hard and fast in the centre of the chest, about twice per second. Ambulance and nearest cardiac hospital are being alerted.",
+  "Is the bleeding heavy?\nOPTIONS: Heavily | A little | None",
+  "Press firmly on the wound with a clean cloth and do not remove it. Keep the arm raised. Help is on the way, expected within 15 minutes.",
+  "Was the snake seen, and when did it bite?\nOPTIONS: Just now | Under 1 hour | Longer",
+  "Keep the person still and calm. Keep the bitten limb below heart level. Do not cut the wound or suck out venom. Do not tie a tight band. We are alerting a hospital with antivenom.",
+  "I think this may be a stroke: face drooping, weak arm, slurred speech. Note the time symptoms started. Do not give food or water. A stroke-capable hospital is being alerted. We have about 30 minutes.",
+  "Can she speak or cough?\nOPTIONS: Yes | No",
+  "Lay him on his side, clear space around him, and do not put anything in his mouth. Time the seizure. If it lasts over 5 minutes, tell us immediately.",
+  "AI-assisted triage — not a medical diagnosis. Severity: HIGH. Alerts sent to the hospital, ambulance and your family contact. Stay on the line and keep him still."
+]

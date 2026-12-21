@@ -27,8 +27,14 @@ interface VoiceMeta {
   lang: string;
   original: string;
 }
-import { requestGeolocation, PEORIA_FALLBACK, type GeoFix } from "@/lib/geo";
+import { REGION } from "@/lib/region";
+import { requestGeolocation, REGION_FALLBACK, type GeoFix } from "@/lib/geo";
 import { renderMarkdown } from "@/lib/markdown";
+import { authHeaders, clearToken, getToken } from "@/lib/auth-client";
+import { useCallKeeper } from "@/lib/callkeeper";
+import { logClient } from "@/lib/telemetry";
+import { Onboarding } from "@/components/Onboarding";
+import { clearProfile, loadProfile, type Profile } from "@/lib/profile";
 import { apiUrl } from "@/lib/api-base";
 import { isNative } from "@/lib/platform";
 import { speak, stopSpeaking } from "@/lib/tts";
@@ -61,8 +67,52 @@ const VOICE_MODES: { code: string; label: string; engine: "web" | "sarvam" }[] =
   { code: "te-IN", label: "Telugu (browser)", engine: "web" },
 ];
 
+/** Gate: invite code + profile + consent before the dispatcher is reachable. */
 export default function Home() {
-  const [geo, setGeo] = useState<GeoFix>(PEORIA_FALLBACK);
+  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    // Valid only if we hold BOTH a token and a consented profile.
+    setProfile(getToken() ? loadProfile() : null);
+  }, []);
+
+  if (profile === undefined) return null; // first client paint
+  if (!profile || editing) {
+    return (
+      <Onboarding
+        initial={profile}
+        onDone={(p) => {
+          setProfile(p);
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <Chat
+      key={profile.consentAt}
+      profile={profile}
+      onEditProfile={() => setEditing(true)}
+      onSignOut={() => {
+        clearToken();
+        clearProfile();
+        setProfile(null);
+      }}
+    />
+  );
+}
+
+function Chat({
+  profile,
+  onEditProfile,
+  onSignOut,
+}: {
+  profile: Profile;
+  onEditProfile: () => void;
+  onSignOut: () => void;
+}) {
+  const [geo, setGeo] = useState<GeoFix>(REGION_FALLBACK);
   const [geoStatus, setGeoStatus] = useState<"requesting" | "ready">("requesting");
   // On the Android shell, Web Speech API doesn't exist — default to the
   // Sarvam auto-detect mode so the very first mic tap works without the
@@ -71,20 +121,13 @@ export default function Home() {
     isNative() ? "auto-in" : "en-US"
   );
 
-  // Caller defaults pull from NEXT_PUBLIC_* env so personal phone numbers
-  // stay out of the public repo. Fall back to a clearly-fake demo number.
-  const demoName = process.env.NEXT_PUBLIC_DEMO_CALLER_NAME ?? "Demo Caller";
-  const demoPhone = process.env.NEXT_PUBLIC_DEMO_CALLER_PHONE ?? "+13095550100";
-  const demoFamilyName = process.env.NEXT_PUBLIC_DEMO_FAMILY_NAME ?? "Spouse";
-  const demoFamilyPhone = process.env.NEXT_PUBLIC_DEMO_FAMILY_PHONE ?? "+13095550199";
-
   const callerRef = useRef<CallerContext>({
-    lat: PEORIA_FALLBACK.lat,
-    lng: PEORIA_FALLBACK.lng,
+    lat: REGION_FALLBACK.lat,
+    lng: REGION_FALLBACK.lng,
     language: "en",
-    name: demoName,
-    phone: demoPhone,
-    familyContacts: [{ name: demoFamilyName, phone: demoFamilyPhone }],
+    name: profile.name,
+    phone: profile.phone,
+    familyContacts: profile.contacts,
   });
 
   // Request real GPS on mount
@@ -130,8 +173,8 @@ export default function Home() {
   const translatedIds = useRef<Set<string>>(new Set());
   // navigator.onLine — drives the failsafe "Offline" banner + card.
   const [online, setOnline] = useState(true);
-  // Country code from build env; used to pick 911 vs 108 in the failsafe.
-  const countryCode = process.env.NEXT_PUBLIC_EMERGENCY_COUNTRY_CODE ?? "1";
+  // Region country code (lib/region.ts); picks 108/112 vs 911 in the failsafe.
+  const countryCode = REGION.countryCode;
 
   // Watch network status. The OS's offline event is more reliable than any
   // fetch-based health check (and works even when our API is up but Wi-Fi
@@ -151,9 +194,31 @@ export default function Home() {
   const { messages, sendMessage, status, error, setMessages } = useChat({
     transport: new DefaultChatTransport({
       api: apiUrl("/api/dispatch"),
+      headers: () => authHeaders(),
       body: () => ({ caller: callerRef.current }),
     }),
   });
+
+  // Keep the call alive through screen-lock on Android (foreground service).
+  useCallKeeper(messages.length > 0, `${messages.length}:${status}`);
+
+  useEffect(() => {
+    if (!error) return;
+    if (/unauthorized/i.test(error.message)) onSignOut();
+    else logClient("client_error", `chat: ${error.message}`.slice(0, 400));
+  }, [error, onSignOut]);
+
+  useEffect(() => {
+    logClient("client_event", "session_start", { native: isNative(), region: REGION.id });
+    const onErr = (e: ErrorEvent) => logClient("client_error", `window: ${e.message}`);
+    const onRej = (e: PromiseRejectionEvent) => logClient("client_error", `promise: ${String(e.reason)}`.slice(0, 400));
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    return () => {
+      window.removeEventListener("error", onErr);
+      window.removeEventListener("unhandledrejection", onRej);
+    };
+  }, []);
 
   // Speak each assistant message once, when it finishes streaming.
   // Lang picked from the most recent user voice message; falls back to
@@ -343,6 +408,20 @@ export default function Home() {
           <GpsBadge geo={geo} status={geoStatus} />
         </div>
       </header>
+      {/* Pinned on every screen state — CDSCO CDS-not-SaMD requirement. */}
+      <div
+        role="note"
+        className="sticky top-0 z-30 mt-2 rounded-md bg-amber-950/90 border border-amber-500/40 px-3 py-1.5 text-[11px] text-amber-100 backdrop-blur"
+      >
+        <b>AI-assisted triage — not a medical diagnosis.</b> Final decisions are made by medical
+        professionals. Supervised beta: in a real emergency call {REGION.emergency.primary}
+        {REGION.emergency.secondary ? ` / ${REGION.emergency.secondary}` : ""}.
+        <span className="ml-2 whitespace-nowrap">
+          <button onClick={onEditProfile} className="underline text-amber-200/90">Profile</button>
+          <span className="mx-1 text-amber-200/40">·</span>
+          <button onClick={onSignOut} className="underline text-amber-200/90">Sign out</button>
+        </span>
+      </div>
 
       {/* Offline banner — sits above pipeline so a literate bystander
           knows why the agent went quiet. */}
@@ -1372,6 +1451,8 @@ function ToolResultCard({ toolName, output }: { toolName: string; output: unknow
   if (toolName.includes("sendWhatsApp") && o._card) {
     const c = o._card as Record<string, unknown>;
     const sent = c.status === "sent" || c.status === "mocked";
+    const pending = c.status === "ready_to_send" || c.status === "in_app";
+    const links = c.links as { whatsapp?: string; sms?: string } | undefined;
     const recipientType = String(c.recipientType);
 
     // Color the left bar by recipient so all 4 dispatches are
@@ -1389,7 +1470,11 @@ function ToolResultCard({ toolName, output }: { toolName: string; output: unknow
     return (
       <div
         className={`mt-3 flex overflow-hidden rounded-xl border ${
-          sent ? "border-emerald-500/30 bg-emerald-500/10" : "border-red-500/30 bg-red-500/10"
+          sent
+            ? "border-emerald-500/30 bg-emerald-500/10"
+            : pending
+            ? "border-amber-500/40 bg-amber-500/10"
+            : "border-red-500/30 bg-red-500/10"
         }`}
       >
         {/* Left color bar — recipient-type at a glance */}
@@ -1407,6 +1492,30 @@ function ToolResultCard({ toolName, output }: { toolName: string; output: unknow
           </div>
           <div className="text-xs text-white/60 whitespace-pre-wrap">{String(c.body)}</div>
           <div className="text-[10px] text-white/40 mt-1">{String(c.to)}</div>
+          {links && (
+            <div className="mt-2 flex gap-2">
+              <a
+                href={links.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 text-center rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2"
+              >
+                Send on WhatsApp
+              </a>
+              <a
+                href={links.sms}
+                className="flex-1 text-center rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-sm font-semibold py-2"
+              >
+                Send as SMS
+              </a>
+            </div>
+          )}
+          {c.status === "ready_to_send" && (
+            <div className="text-[11px] text-amber-200 mt-1">Not sent yet — tap a button to send.</div>
+          )}
+          {c.status === "in_app" && (
+            <div className="text-[11px] text-amber-200 mt-1">Shown only — nobody was contacted (beta).</div>
+          )}
         </div>
       </div>
     );

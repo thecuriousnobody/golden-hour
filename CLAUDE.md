@@ -187,6 +187,9 @@ docs/grill/                  # Design brief + plan from the 2026-05-02 grill-me
 (His left arm is numb and he's having trouble breathing)
 ```
 
+### Beta hardening (Dec 2026) — see `docs/beta/README.md`
+API routes require a signed invite-code token; region is centralised in `web/lib/region.ts` (Bengaluru default); onboarding + consent + pinned disclaimer gate the UI; session logging + vitest harness exist; `web/` Capacitor deps pinned to v7. Notes: TTS/bilingual/failsafe/quick-reply chips are already built (older "Known gaps" text below on TTS is stale).
+
 ### Known gaps
 - **TTS for illiterate callers** — agent replies are text-only. Plan: stream the agent's text deltas through Sarvam TTS (Indian languages) or ElevenLabs/OpenAI TTS (English) and play in-browser. Deferred until after real-Twilio wiring (now done).
 - **Android v0 → v1 polish remaining** (from `docs/grill/plan-2026-05-02-android-v0-capacitor.md`):

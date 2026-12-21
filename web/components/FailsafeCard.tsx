@@ -67,6 +67,14 @@ export function FailsafeCard({ countryCode, familyContact, reason }: Props) {
       >
         📞 Call {em.display} now
       </a>
+      {em.secondary && (
+        <a
+          href={em.secondary.tel}
+          className="block mx-4 mb-3 py-3 rounded-xl bg-red-900/60 border border-red-500/40 text-white text-center text-base font-semibold"
+        >
+          📞 Or call {em.secondary.display} (all emergencies)
+        </a>
+      )}
 
       {/* Family contact — second-most-important. */}
       {familyContact && (
