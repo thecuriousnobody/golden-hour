@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { REGION } from "@/lib/region";
 import { buildTwilioRequest, type PayloadInput } from "@/lib/tools/whatsapp-payload";
+import { alertMode, buildAlertText, deliveryFor, smsLink, waLink } from "@/lib/alert-links";
 
 type Recipient = "hospital" | "ambulance" | "nurse" | "family" | "other";
 
@@ -12,6 +13,9 @@ interface SendResult {
   sid?: string;
   mocked?: boolean;
   error?: string;
+  /** set for non-Twilio delivery: "ready_to_send" (caller taps) or "in_app" (nobody contacted) */
+  status?: string;
+  message?: string;
 }
 
 function normalizePhone(raw: string): string {
@@ -76,6 +80,40 @@ export const sendWhatsApp = tool({
   }),
   execute: async ({ recipientType, recipientName, recipientPhone, body, summary, severity, location, callerName, callerPhone }): Promise<SendResult & { _card: unknown }> => {
     const intendedTo = normalizePhone(recipientPhone);
+
+    // Delivery that does not need Meta/Twilio: see lib/alert-links.ts (ALERT_MODE).
+    const delivery = deliveryFor(alertMode(), recipientType);
+    if (delivery !== "twilio") {
+      const text = buildAlertText({
+        recipientName,
+        callerName,
+        callerPhone,
+        summary: summary ?? body,
+        severity,
+        location,
+      });
+      const base = { sentAt: new Date().toISOString(), recipientType, recipientName, to: intendedTo, body: text };
+      if (delivery === "link") {
+        return {
+          sent: false,
+          recipientType,
+          to: intendedTo,
+          status: "ready_to_send",
+          message:
+            "NOT SENT YET. The alert is prepared; the caller must tap the WhatsApp or SMS button on screen to send it. Do not tell the caller it was sent.",
+          _card: { type: "whatsapp_dispatch", ...base, status: "ready_to_send", links: { whatsapp: waLink(intendedTo, text), sms: smsLink(intendedTo, text) } },
+        };
+      }
+      return {
+        sent: false,
+        recipientType,
+        to: intendedTo,
+        status: "in_app",
+        message:
+          "NOT SENT. Beta mode: no outside party is contacted. The alert is only shown on screen for the supervisor. Do not tell the caller this recipient was notified.",
+        _card: { type: "whatsapp_dispatch", ...base, status: "in_app" },
+      };
+    }
 
     // Demo overrides — two layers, most specific first:
     //   1. Per-role: DEMO_WHATSAPP_HOSPITAL_TO / _AMBULANCE_TO / _NURSE_TO /

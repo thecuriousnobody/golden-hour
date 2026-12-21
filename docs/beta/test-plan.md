@@ -1,4 +1,6 @@
-# De-risk test plan (run after env vars are set on the preview)
+# De-risk test plan
+
+**Priority (Rajeev, Dec 21): 1) triage model quality — `triage-model-comparison.md`; 2) alerts that do not hinge on Meta — `alert-options.md`; then STT, translation, Android.**
 
 | # | Part | Command | Pass bar (proposed — adjust) |
 |---|------|---------|------------------------------|

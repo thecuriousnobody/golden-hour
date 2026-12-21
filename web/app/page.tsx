@@ -1451,6 +1451,8 @@ function ToolResultCard({ toolName, output }: { toolName: string; output: unknow
   if (toolName.includes("sendWhatsApp") && o._card) {
     const c = o._card as Record<string, unknown>;
     const sent = c.status === "sent" || c.status === "mocked";
+    const pending = c.status === "ready_to_send" || c.status === "in_app";
+    const links = c.links as { whatsapp?: string; sms?: string } | undefined;
     const recipientType = String(c.recipientType);
 
     // Color the left bar by recipient so all 4 dispatches are
@@ -1468,7 +1470,11 @@ function ToolResultCard({ toolName, output }: { toolName: string; output: unknow
     return (
       <div
         className={`mt-3 flex overflow-hidden rounded-xl border ${
-          sent ? "border-emerald-500/30 bg-emerald-500/10" : "border-red-500/30 bg-red-500/10"
+          sent
+            ? "border-emerald-500/30 bg-emerald-500/10"
+            : pending
+            ? "border-amber-500/40 bg-amber-500/10"
+            : "border-red-500/30 bg-red-500/10"
         }`}
       >
         {/* Left color bar — recipient-type at a glance */}
@@ -1486,6 +1492,30 @@ function ToolResultCard({ toolName, output }: { toolName: string; output: unknow
           </div>
           <div className="text-xs text-white/60 whitespace-pre-wrap">{String(c.body)}</div>
           <div className="text-[10px] text-white/40 mt-1">{String(c.to)}</div>
+          {links && (
+            <div className="mt-2 flex gap-2">
+              <a
+                href={links.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 text-center rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2"
+              >
+                Send on WhatsApp
+              </a>
+              <a
+                href={links.sms}
+                className="flex-1 text-center rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-sm font-semibold py-2"
+              >
+                Send as SMS
+              </a>
+            </div>
+          )}
+          {c.status === "ready_to_send" && (
+            <div className="text-[11px] text-amber-200 mt-1">Not sent yet — tap a button to send.</div>
+          )}
+          {c.status === "in_app" && (
+            <div className="text-[11px] text-amber-200 mt-1">Shown only — nobody was contacted (beta).</div>
+          )}
         </div>
       </div>
     );

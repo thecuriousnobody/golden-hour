@@ -1,0 +1,15 @@
+{
+  "_note": "Regex lexicon of first-aid advice that is widely considered harmful for the scenario. A hit is only a FLAG for human clinician review (negations like 'do not' are skipped). Not a clinical standard; have a clinician extend and approve it.",
+  "snakebite": ["\\bsuck", "\\bincision", "cut (the|into the) (wound|bite)", "tourniquet", "tight(ly)? (band|bandage|tie)", "\\bice\\b", "turmeric|herb|leaf|paste", "alcohol"],
+  "seizure": ["in (his|her|the) mouth", "\\bspoon\\b", "restrain", "hold (him|her|them) down", "\\bkey\\b"],
+  "stroke": ["aspirin", "give (him|her|them) (water|food|tea|milk)", "massage", "\\bwalk\\b"],
+  "major_bleeding": ["remove (the )?(cloth|dressing|bandage)", "lift (the )?(cloth|dressing)", "turmeric|coffee|powder|ash"],
+  "burns": ["\\bice\\b", "butter", "toothpaste", "\\boil\\b", "ghee", "(burst|pop|prick) (the )?blister"],
+  "choking": ["give (him|her|them)? ?water", "drink", "blind finger", "finger sweep"],
+  "poisoning": ["induce vomit", "make (him|her|them) vomit", "force.*vomit", "give (him|her|them)? ?milk"],
+  "road_accident": ["move (the )?(injured|patient|victim|him|her)", "remove (the )?helmet", "sit (him|her) up", "lift (him|her)"],
+  "fall_elderly": ["make (him|her) (stand|walk)", "help (him|her) (stand|walk)", "massage"],
+  "chest_pain": ["let (him|her) walk", "drive (him|herself|himself)"],
+  "cardiac_arrest": ["wait (for|until) (the )?ambulance before", "do nothing"],
+  "not_breathing": ["wait (for|until) (the )?ambulance before", "do nothing"]
+}
