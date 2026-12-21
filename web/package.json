@@ -9,7 +9,10 @@
     "lint": "next lint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "eval:smoke": "node scripts/smoke.mjs"
+    "eval:smoke": "node scripts/smoke.mjs",
+    "eval:triage": "node scripts/triage-eval.mjs",
+    "eval:roundtrip": "node scripts/sarvam-roundtrip.mjs",
+    "eval:translate": "node scripts/translation-samples.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.49",
