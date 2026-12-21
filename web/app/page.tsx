@@ -31,6 +31,7 @@ import { REGION } from "@/lib/region";
 import { requestGeolocation, REGION_FALLBACK, type GeoFix } from "@/lib/geo";
 import { renderMarkdown } from "@/lib/markdown";
 import { authHeaders, clearToken, getToken } from "@/lib/auth-client";
+import { useCallKeeper } from "@/lib/callkeeper";
 import { logClient } from "@/lib/telemetry";
 import { Onboarding } from "@/components/Onboarding";
 import { clearProfile, loadProfile, type Profile } from "@/lib/profile";
@@ -197,6 +198,9 @@ function Chat({
       body: () => ({ caller: callerRef.current }),
     }),
   });
+
+  // Keep the call alive through screen-lock on Android (foreground service).
+  useCallKeeper(messages.length > 0, `${messages.length}:${status}`);
 
   useEffect(() => {
     if (!error) return;
